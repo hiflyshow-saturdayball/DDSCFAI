@@ -104,7 +104,17 @@
     var honBox = hon.length ? '<div class="box"><h2>HONORS · ' + d.season + '</h2><ul class="list">'
       + hon.map(function (h) { return "<li><b>" + esc(h.award) + "</b><span>Week " + h.w + (h.line ? " · " + esc(h.line) : "") + "</span></li>"; }).join("")
       + "</ul></div>" : "";
-    $("pp-side").innerHTML = honBox + '<div class="box"><h2>' + esc(p.pos) + 's · ' + esc(d.team.toUpperCase()) + '</h2><ul class="list">'
+    // injury history, every season, newest first (injuries.py)
+    var inj = (p.inj || []).slice().sort(function (a, b) { return (b.season - a.season) || (b.week - a.week); });
+    var injLine = function (e) {
+      var when = e.season + " · Week " + e.week + (e.origin === "game" ? " · in a game" : e.origin === "preseason" ? " · preseason" : " · outside a game");
+      var out = e.ongoing ? "Still out: " + esc(e.worst || e.status) : e.weeks_out > 0 ? "Missed " + e.weeks_out + " week" + (e.weeks_out === 1 ? "" : "s") + (e.back ? ", back Week " + e.back : "") : "Did not miss time";
+      return "<li><b>" + esc(e.injury) + "</b><span>" + when + " · " + esc(e.status) + "<br>" + out + (e.team && e.team !== d.team ? " · with " + esc(e.team) : "") + "</span></li>";
+    };
+    var lost = inj.reduce(function (n, e) { return n + (e.weeks_out || 0); }, 0);
+    var injBox = inj.length ? '<div class="box"><h2>INJURY HISTORY · ' + inj.length + (lost ? " · " + lost + " WEEK" + (lost === 1 ? "" : "S") + " OUT" : "") + '</h2><ul class="list">'
+      + inj.map(injLine).join("") + "</ul></div>" : "";
+    $("pp-side").innerHTML = honBox + injBox + '<div class="box"><h2>' + esc(p.pos) + 's · ' + esc(d.team.toUpperCase()) + '</h2><ul class="list">'
       + mates.slice(0, 12).map(function (k) { var m = d.players[k]; return '<li><a href="player.html?s=' + s + '&t=' + t + '&id=' + k + '"><b>' + esc(m.name) + '</b></a><span>' + esc(m.cls || "") + ((m.season || {}).games ? " · " + m.season.games + " games" : " · no games yet") + "</span></li>"; }).join("")
       + '</ul></div><div class="box"><h2>ABOUT THESE NUMBERS</h2><ul class="list"><li><b>From the save</b><span>Every number comes from the Desk\'s weekly stats file, read straight from the league save, the same numbers as every other page on the site.</span></li></ul></div>';
   }
