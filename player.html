@@ -54,8 +54,10 @@
   // stat groups: [title, test, columns [label, key or function]]
   var pct = function (a, b) { return b ? (100 * a / b).toFixed(1) : "–"; };
   var avg = function (a, b) { return b ? (a / b).toFixed(1) : "–"; };
+  // NCAA passer rating, same formula as stats_store.passer_rating (FORMULAS section 15)
+  var rtg = function (x) { return x.pa ? ((8.4 * (x.py || 0) + 330 * (x.ptd || 0) + 100 * (x.pc || 0) - 200 * (x.pint || 0)) / x.pa).toFixed(1) : "–"; };
   var G = [
-    ["Passing", function (x) { return x.pa; }, [["C/A", function (x) { return (x.pc || 0) + "/" + (x.pa || 0); }], ["Pct", function (x) { return pct(x.pc || 0, x.pa); }], ["Yds", "py"], ["TD", "ptd"], ["INT", "pint"]]],
+    ["Passing", function (x) { return x.pa; }, [["C/A", function (x) { return (x.pc || 0) + "/" + (x.pa || 0); }], ["Pct", function (x) { return pct(x.pc || 0, x.pa); }], ["Yds", "py"], ["TD", "ptd"], ["INT", "pint"], ["Rtg", rtg]]],
     ["Rushing", function (x) { return x.ra; }, [["Car", "ra"], ["Yds", "ry"], ["Avg", function (x) { return avg(x.ry || 0, x.ra); }], ["TD", "rtd"]]],
     ["Receiving", function (x) { return x.catches || x.recy; }, [["Rec", "catches"], ["Yds", "recy"], ["Avg", function (x) { return avg(x.recy || 0, x.catches); }], ["TD", "rectd"]]],
     ["Defense", function (x) { return x.tak || x.sacks || x.ints || x.tfl || x.pd; }, [["Tkl", "tak"], ["TFL", "tfl"], ["Sacks", "sacks"], ["INT", "ints"], ["PD", "pd"], ["FF", "ff"], ["FR", "fr"], ["TD", "dtd"]]],
@@ -88,7 +90,7 @@
       main = '<div class="box"><h2>' + d.season + ' SEASON</h2><p>No stats this season.</p></div>';
     } else {
       // headline numbers: the first group's main stats
-      var g0 = groups[0], big = g0[2].slice(0, 5).map(function (c) { return '<div><em>' + esc(val(S, c[1])) + '</em><span>' + esc(c[0]) + '</span></div>'; }).join("");
+      var g0 = groups[0], big = g0[2].slice(0, g0[0] === "Passing" ? 6 : 5).map(function (c) { return '<div><em>' + esc(val(S, c[1])) + '</em><span>' + esc(c[0]) + '</span></div>'; }).join("");
       main += '<div class="box"><h2>' + d.season + ' SEASON · ' + esc(g0[0].toUpperCase()) + '</h2><div class="pp-big">' + big + '</div>'
             + '<p class="note">' + (S.games || 0) + ' game' + (S.games === 1 ? '' : 's') + ' played' + (S.wins || S.losses ? ' · team record in those games ' + (S.wins || 0) + '-' + (S.losses || 0) : '') + '.</p></div>';
       groups.forEach(function (g) {
