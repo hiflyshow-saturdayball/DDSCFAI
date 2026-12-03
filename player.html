@@ -13,6 +13,14 @@
   .pp-big em{display:block;font-style:normal;font-size:1.5em;font-weight:700}
   .pp-big span{font-size:.8em;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
   td.n,th.n{text-align:right}
+  .bar{display:inline-block;height:8px;border-radius:2px;background:currentColor;opacity:.55;vertical-align:middle}
+  .tag{font-size:.75em;border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-right:4px;opacity:.8;white-space:nowrap}
+  .sr-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin:6px 0 10px}
+  .sr-n{display:block;font-size:2em;font-weight:800;line-height:1}
+  .sr-l{font-size:.75em;text-transform:uppercase;letter-spacing:.05em;opacity:.7}
+  .sr-tr{flex-basis:100%}
+  .sr-at td{padding:3px 8px}
+  .sr-at tr.dim{opacity:.6}
 </style>
 </head>
 <body>
@@ -95,6 +103,21 @@
         main += '<div class="box scroll"><h2>' + esc(g[0].toUpperCase()) + ' · GAME LOG</h2><table>' + head + body + tot + "</table></div>";
       });
     }
+    if (p.ovr != null && p.at) {
+      // attributes in save order; KEY = the ones weighted 0.1+ in the position's OVR formula (powerrank_port.rating)
+      var AN = ["Strength", "Agility", "Arm", "Speed", "Hands", "Intelligence", "Accuracy", "Pass block", "Run block", "Tackling", "Kick distance", "Kick accuracy", "Endurance"];
+      var KEY = {QB: [6, 2, 5, 3, 1], RB: [3, 1, 0, 4, 5], FB: [7, 8, 4, 0, 5, 3], G: [8, 7, 0, 5, 3], C: [8, 7, 0, 5, 3], T: [7, 8, 0, 5, 3],
+                 WR: [3, 4, 1, 0], TE: [4, 0, 3, 1, 5], LB: [9, 0, 3, 1, 5], SS: [3, 1, 0, 9, 4], FS: [3, 1, 4, 9, 0], CB: [3, 1, 4, 9, 0],
+                 DE: [3, 9, 0, 1, 12], DT: [0, 9, 3], K: [11, 10, 5, 12, 3], P: [10, 11, 5, 12, 3]}[p.pos] || [];
+      var order = KEY.concat(AN.map(function (_, i) { return i; }).filter(function (i) { return KEY.indexOf(i) < 0; }));
+      var attrs = order.map(function (i) {
+        var k = KEY.indexOf(i) >= 0;
+        return "<tr" + (k ? "" : " class=\"dim\"") + "><td>" + (k ? "<b>" + AN[i] + "</b>" : AN[i]) + "</td><td class=\"n\">" + p.at[i] + "</td><td><span class=\"bar\" style=\"width:" + Math.round(p.at[i] * 1.2) + "px\"></span></td></tr>";
+      }).join("");
+      var trs = (p.tr || []).map(function (x) { return "<span class=\"tag\">" + esc(x.replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>"; }).join("");
+      main += "<div class=\"box\"><h2>SCOUTING REPORT</h2><div class=\"sr-top\"><div><span class=\"sr-n\">" + p.ovr + "</span><span class=\"sr-l\">Overall (" + esc(p.pos) + ")</span></div><div><span class=\"sr-n\">" + (p.pot != null ? p.pot : "–") + "</span><span class=\"sr-l\">Potential</span></div>" + (trs ? "<div class=\"sr-tr\">" + trs + "</div>" : "") + "</div>"
+        + "<table class=\"sr-at\">" + attrs + "</table><p class=\"note\">Overall is the Desk's position formula on his current attributes (bold = the ones that drive it at " + esc(p.pos) + "). Potential is the save's own ceiling, 25-100. Both are the true values in the save, as of Week " + d.week + ".</p></div>";
+    }
     $("pp-main").innerHTML = main;
 
     // side: teammates at the same position, by games played
@@ -115,7 +138,7 @@
     var injBox = inj.length ? '<div class="box"><h2>INJURY HISTORY · ' + inj.length + (lost ? " · " + lost + " WEEK" + (lost === 1 ? "" : "S") + " OUT" : "") + '</h2><ul class="list">'
       + inj.map(injLine).join("") + "</ul></div>" : "";
     $("pp-side").innerHTML = honBox + injBox + '<div class="box"><h2>' + esc(p.pos) + 's · ' + esc(d.team.toUpperCase()) + '</h2><ul class="list">'
-      + mates.slice(0, 12).map(function (k) { var m = d.players[k]; return '<li><a href="player.html?s=' + s + '&t=' + t + '&id=' + k + '"><b>' + esc(m.name) + '</b></a><span>' + esc(m.cls || "") + ((m.season || {}).games ? " · " + m.season.games + " games" : " · no games yet") + "</span></li>"; }).join("")
+      + mates.slice(0, 12).map(function (k) { var m = d.players[k]; return '<li><a href="player.html?s=' + s + '&t=' + t + '&id=' + k + '"><b>' + esc(m.name) + '</b></a><span>' + (m.ovr != null ? "OVR " + m.ovr + " · " : "") + esc(m.cls || "") + ((m.season || {}).games ? " · " + m.season.games + " games" : " · no games yet") + "</span></li>"; }).join("")
       + '</ul></div><div class="box"><h2>ABOUT THESE NUMBERS</h2><ul class="list"><li><b>From the save</b><span>Every number comes from the Desk\'s weekly stats file, read straight from the league save, the same numbers as every other page on the site.</span></li></ul></div>';
   }
 })();
