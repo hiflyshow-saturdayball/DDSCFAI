@@ -10,6 +10,12 @@
   .pp-bio b{font-weight:600}
   td.n,th.n{text-align:right}
   .bar{display:inline-block;height:8px;border-radius:2px;background:currentColor;opacity:.55;vertical-align:middle;margin-right:6px}
+  .sr-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin:6px 0 10px}
+  .sr-n{display:block;font-size:2em;font-weight:800;line-height:1}
+  .sr-l{font-size:.75em;text-transform:uppercase;letter-spacing:.05em;opacity:.7}
+  .sr-tr{flex-basis:100%}
+  .sr-at td{padding:3px 8px}
+  .sr-at tr.dim{opacity:.6}
   .tag{font-size:.75em;border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-left:4px;opacity:.8;white-space:nowrap}
 </style>
 </head>
@@ -41,6 +47,40 @@
   document.body.appendChild(tag);
   function money(n) { return n >= 1e6 ? "$" + (n / 1e6).toFixed(2) + "M" : "$" + Math.round(n / 1e3) + "K"; }
 
+  // what drives him: bio.dr = [CloseToHome, PlayingTime, Prestige, Security, MarketSize, Winning, Loyalty], 1-100.
+  // How much each one moves interest comes from the game's recruiting code (Recruiting.cs: CalculateModifier, ProcessPitch).
+  function drivers(b, last, MI, team) {
+    var v = b.dr, home = v[0], pt = v[1], pres = v[2], sec = v[3], mkt = v[4], win = v[5], loy = v[6];
+    var bigName = (b.stars || 0) >= 3;
+    var presTxt = pres > 60 ? (bigName ? "Wants a powerhouse: big-prestige programs get a real bump" : "Likes a big name, but at " + b.stars + "★ the game doesn't count it")
+      : pres < 40 ? (bigName ? "Big fish, small pond: lower-prestige programs get the bump" : "Happy at a smaller program; at " + b.stars + "★ it doesn't count either way")
+      : "Program prestige doesn't sway him";
+    var D = [
+      ["Close to home", home, "Strong", "Distance to campus is one of the two biggest levers in his interest"],
+      ["Playing time", pt, "Strong", "Scales how much a thin depth chart at his position helps a school"],
+      ["Program prestige", pres, bigName && (pres > 60 || pres < 40) ? "Medium" : "None", presTxt],
+      ["Security / NIL", sec, "Medium", "Weighs NIL offers and a staff that keeps calling week after week"],
+      ["Big stage", mkt, "Light", "Conference prestige and market size; worth up to +10%"],
+      ["Winning", win, "Light", "Only through a winning pitch and title promises"],
+      ["Loyalty", loy, "Commitment", "Once committed, a head-coaching change has a " + (100 - Math.min(99, Math.max(80, loy * 2))) + "% chance to flip him"]
+    ];
+    // top priorities: the levers that actually move him, ranked by his value
+    // prestige leans both ways: 16 = a strong pull toward smaller programs, so it ranks as 84
+    var top = D.slice(0, 6).map(function (x, i) {
+      return i === 2 ? [pres < 40 ? "a smaller program where he's the star" : "a big-name program", 100 - Math.min(pres, 100 - pres) * (pres > 60 || pres < 40 ? 1 : 0) - (pres > 60 || pres < 40 ? 0 : 100), x[2], pres] : [x[0].toLowerCase(), x[1], x[2], x[1]];
+    }).filter(function (x) { return x[2] !== "None" && x[1] >= 65; }).sort(function (a, c) { return c[1] - a[1]; }).slice(0, 3);
+    var lead = top.length ? "<p><b>Top priorities:</b> " + top.map(function (x) { return x[0] + " (" + x[3] + ")"; }).join(", ") + ".</p>"
+      : "<p><b>No single thing drives him:</b> none of the levers that move recruits sits above 65.</p>";
+    var near = last.o.filter(function (o) { return o[2] && MI[o[0]] != null; }).sort(function (a, c) { return MI[a[0]] - MI[c[0]]; });
+    if (home >= 65 && near.length) lead += "<p><b>Close-to-home check:</b> nearest school recruiting him is " + team(near[0][0]) + ", " + MI[near[0][0]].toLocaleString("en-US") + " miles away"
+      + (near.length > 1 ? "; farthest is " + team(near[near.length - 1][0]) + " at " + MI[near[near.length - 1][0]].toLocaleString("en-US") : "") + ".</p>";
+    var rows = D.map(function (x) {
+      return "<tr" + (x[2] === "None" ? " class=\"dim\"" : "") + "><td><b>" + x[0] + "</b></td><td class=\"n\">" + x[1] + "</td><td><span class=\"bar\" style=\"width:" + Math.round(x[1] * 1.2) + "px\"></span></td><td>" + x[2] + "</td><td class=\"note\">" + esc(x[3]) + "</td></tr>";
+    }).join("");
+    return "<div class=\"box scroll\"><h2>WHAT DRIVES HIM</h2>" + lead + "<table class=\"sr-at\"><tr><th>Priority</th><th class=\"n\">Value</th><th></th><th>Weight</th><th>How it plays</th></tr>" + rows
+      + "</table><p class=\"note\">His own priorities from the save, 1-100. Weight = how much the game's recruiting formula lets each one move his interest; Close to home and Playing time count the most.</p></div>";
+  }
+
   function render(d) {
     var r = d.recruits[id];
     if (!r) { fail("This prospect isn't in that recruiting class."); return; }
@@ -59,11 +99,13 @@
 
     var status = last.c ? "<b>Committed to " + team(last.c) + "</b>" : (last.o.length && last.o[0][1] > 0 ? "Uncommitted · leader: " + team(last.o[0][0]) + " (" + last.o[0][1] + ")" : "Uncommitted · nobody calling yet");
     var main = "<div class=\"box\"><h2>WHERE HE STANDS · WEEK " + wk[wk.length - 1] + "</h2><p>" + status + "</p></div>";
+    if (b.dr && b.dr[0] != null) main += drivers(b, last, r.mi || {}, team);
     // interest by school, week by week (schools ordered by the latest week)
     var schools = last.o.map(function (o) { return o[0]; });
     wk.forEach(function (w) { r.weeks[w].o.forEach(function (o) { if (schools.indexOf(o[0]) < 0) schools.push(o[0]); }); });
     if (schools.length) {
-      var head = "<tr><th>School</th>" + wk.map(function (w) { return "<th class=\"n\">Wk " + w + "</th>"; }).join("") + "<th>Latest</th></tr>";
+      var MI = r.mi || {};
+      var head = "<tr><th>School</th><th class=\"n\">Miles</th>" + wk.map(function (w) { return "<th class=\"n\">Wk " + w + "</th>"; }).join("") + "<th>Latest</th></tr>";
       var rows = schools.map(function (tid) {
         var lo = last.o.filter(function (o) { return o[0] === tid; })[0];
         var tags = [];
@@ -73,12 +115,27 @@
         if (lo && lo[5]) tags.push("promise: " + lo[5].replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase());
         if (lo && !lo[2]) tags.push("not active");
         if (b.dream.indexOf(tid) >= 0) tags.push("dream school");
-        return "<tr><td>" + team(tid) + "</td>" + wk.map(function (w) {
+        return "<tr><td>" + team(tid) + "</td><td class=\"n\">" + (MI[tid] != null ? MI[tid].toLocaleString("en-US") : "–") + "</td>" + wk.map(function (w) {
           var o = r.weeks[w].o.filter(function (x) { return x[0] === tid; })[0];
           return "<td class=\"n\">" + (o ? o[1] : "–") + "</td>";
         }).join("") + "<td>" + (lo ? "<span class=\"bar\" style=\"width:" + Math.round(lo[1] * 0.8) + "px\"></span>" : "") + tags.map(function (t) { return "<span class=\"tag\">" + esc(t) + "</span>"; }).join("") + "</td></tr>";
       }).join("");
-      main += "<div class=\"box scroll\"><h2>INTEREST BY SCHOOL</h2><table>" + head + rows + "</table><p class=\"note\">Interest is the prospect's own 1-98 scale for each school recruiting him, as the save records it each week.</p></div>";
+      main += "<div class=\"box scroll\"><h2>INTEREST BY SCHOOL</h2><table>" + head + rows + "</table><p class=\"note\">Miles: from his high school to campus. Interest is the prospect's own 1-98 scale for each school recruiting him, as the save records it each week.</p></div>";
+    }
+    if (b.ovr != null) {
+      // attributes in save order (extract.ATTR); KEY = the ones weighted 0.1+ in the position's OVR formula
+      var AN = ["Strength", "Agility", "Arm", "Speed", "Hands", "Intelligence", "Accuracy", "Pass block", "Run block", "Tackling", "Kick distance", "Kick accuracy", "Endurance"];
+      var KEY = {QB: [6, 2, 5, 3, 1], RB: [3, 1, 0, 4, 5], FB: [7, 8, 4, 0, 5, 3], G: [8, 7, 0, 5, 3], C: [8, 7, 0, 5, 3], T: [7, 8, 0, 5, 3],
+                 WR: [3, 4, 1, 0], TE: [4, 0, 3, 1, 5], LB: [9, 0, 3, 1, 5], SS: [3, 1, 0, 9, 4], FS: [3, 1, 4, 9, 0], CB: [3, 1, 4, 9, 0],
+                 DE: [3, 9, 0, 1, 12], DT: [0, 9, 3], K: [11, 10, 5, 12, 3], P: [10, 11, 5, 12, 3]}[b.pos] || [];
+      var order = KEY.concat(AN.map(function (_, i) { return i; }).filter(function (i) { return KEY.indexOf(i) < 0; }));
+      var attrs = order.map(function (i) {
+        var k = KEY.indexOf(i) >= 0;
+        return "<tr" + (k ? "" : " class=\"dim\"") + "><td>" + (k ? "<b>" + AN[i] + "</b>" : AN[i]) + "</td><td class=\"n\">" + b.at[i] + "</td><td><span class=\"bar\" style=\"width:" + Math.round(b.at[i] * 1.2) + "px\"></span></td></tr>";
+      }).join("");
+      var tr = (b.tr || []).map(function (t) { return "<span class=\"tag\">" + esc(t.replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>"; }).join("");
+      main += "<div class=\"box\"><h2>SCOUTING REPORT</h2><div class=\"sr-top\"><div><span class=\"sr-n\">" + b.ovr + "</span><span class=\"sr-l\">Overall (" + esc(b.pos) + ")</span></div><div><span class=\"sr-n\">" + (b.pot != null ? b.pot : "–") + "</span><span class=\"sr-l\">Potential</span></div>" + (tr ? "<div class=\"sr-tr\">" + tr + "</div>" : "") + "</div>"
+        + "<table class=\"sr-at\">" + attrs + "</table><p class=\"note\">Overall is the Desk's position formula on his current attributes (bold = the ones that drive it at " + esc(b.pos) + "). Potential is the save's own ceiling for the prospect, 25-100. Both are the true values in the save, not a scouting estimate.</p></div>";
     }
     $("rc-main").innerHTML = main;
 

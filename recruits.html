@@ -35,6 +35,8 @@
       <select id="state" aria-label="Home state"><option value="">All states</option></select>
       <select id="stat" aria-label="Status"><option value="">Any status</option><option value="c">Committed</option><option value="l">Has a leader</option><option value="t">Co-leaders</option><option value="n">Nobody calling</option></select>
       <select id="team" aria-label="School"><option value="">Any school</option></select>
+      <select id="drv" aria-label="Top priority"><option value="">Any top priority</option><option value="0">Close to home</option><option value="1">Playing time</option><option value="2">Prestige (big name or small pond)</option><option value="3">Security / NIL</option><option value="4">Big stage</option><option value="5">Winning</option><option value="-1">Nothing stands out</option></select>
+      <select id="sort" aria-label="Sort by"><option value="">Sort: national rank</option><option value="13">Sort: overall</option><option value="14">Sort: potential</option></select>
     </div>
     <div class="scroll"><table id="rd-t"></table></div>
     <div class="rd-pg"><button id="prev" type="button">← Previous</button><span id="pg"></span><button id="next" type="button">Next →</button></div>
@@ -59,28 +61,30 @@
     opts("pos", Object.keys(pos).sort().map(function (p) { return [p, p]; }));
     opts("state", Object.keys(st).sort().map(function (s) { return [s, s]; }));
     opts("team", Object.keys(tm).map(function (t) { return [t, D.teams[t]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); }));
-    try { var saved = JSON.parse(sessionStorage.getItem(KEY) || "{}"); ["q", "pos", "st", "state", "stat", "team"].forEach(function (k) { if (saved[k] != null) $(k).value = saved[k]; }); } catch (e) {}
-    ["q", "pos", "st", "state", "stat", "team"].forEach(function (k) { $(k).addEventListener("input", function () { page = 0; draw(); }); });
+    try { var saved = JSON.parse(sessionStorage.getItem(KEY) || "{}"); ["q", "pos", "st", "state", "stat", "team", "drv", "sort"].forEach(function (k) { if (saved[k] != null) $(k).value = saved[k]; }); } catch (e) {}
+    ["q", "pos", "st", "state", "stat", "team", "drv", "sort"].forEach(function (k) { $(k).addEventListener("input", function () { page = 0; draw(); }); });
     $("prev").onclick = function () { page--; draw(); };
     $("next").onclick = function () { page++; draw(); };
   }
   function draw() {
-    var f = {q: $("q").value.trim().toLowerCase(), pos: $("pos").value, st: $("st").value, state: $("state").value, stat: $("stat").value, team: $("team").value};
+    var f = {q: $("q").value.trim().toLowerCase(), pos: $("pos").value, st: $("st").value, state: $("state").value, stat: $("stat").value, team: $("team").value, drv: $("drv").value, sort: $("sort").value};
     try { sessionStorage.setItem(KEY, JSON.stringify(f)); } catch (e) {}
     var rows = D.rows.filter(function (r) {
       return (!f.q || (r[1] + " " + r[7] + " " + r[6]).toLowerCase().indexOf(f.q) >= 0) && (!f.pos || r[2] === f.pos) && (!f.st || r[3] === +f.st)
-        && (!f.state || r[6] === f.state) && (!f.stat || r[8] === f.stat) && (!f.team || String(r[9]) === f.team);
+        && (!f.state || r[6] === f.state) && (!f.stat || r[8] === f.stat) && (!f.team || String(r[9]) === f.team) && (!f.drv || r[12] === +f.drv);
     });
+    if (f.sort) { var c = +f.sort; rows = rows.slice().sort(function (a, b) { return (b[c] == null ? -1 : b[c]) - (a[c] == null ? -1 : a[c]) || a[4] - b[4]; }); }
     var pages = Math.max(1, Math.ceil(rows.length / PER)); page = Math.min(Math.max(0, page), pages - 1);
     var stxt = {c: "Committed to ", l: "Leader: ", t: "Co-leader: "};
+    var DRV = ["Close to home", "Playing time", "Prestige", "Security / NIL", "Big stage", "Winning"];
     var body = rows.slice(page * PER, page * PER + PER).map(function (r) {
       var where = r[8] === "n" ? "<i>Nobody calling</i>" : stxt[r[8]] + esc(D.teams[r[9]] || "?") + (r[8] === "c" ? "" : " (" + r[10] + ")");
       return "<tr><td class=\"r\">" + (r[4] < 9999 ? r[4] : "–") + "</td><td><a class=\"pl\" href=\"recruit.html?s=" + D.season + "&id=" + r[0] + "\"><b>" + esc(r[1]) + "</b></a> " + esc(r[2])
-        + "</td><td>" + "★".repeat(r[3] || 0) + "</td><td>" + esc([r[7], r[6]].filter(Boolean).join(", ")) + "</td><td>" + (r[8] === "c" ? "<b>" + where + "</b>" : where)
-        + "</td><td class=\"n\">" + r[11] + "</td></tr>";
+        + "</td><td>" + "★".repeat(r[3] || 0) + "</td><td class=\"n\">" + (r[13] != null ? r[13] : "–") + "</td><td class=\"n\">" + (r[14] != null ? r[14] : "–") + "</td><td>" + esc([r[7], r[6]].filter(Boolean).join(", ")) + "</td><td>" + (r[8] === "c" ? "<b>" + where + "</b>" : where)
+        + "</td><td>" + (DRV[r[12]] || "–") + "</td><td class=\"n\">" + r[11] + "</td></tr>";
     }).join("");
-    $("rd-t").innerHTML = "<tr><th>#</th><th>Prospect</th><th>Stars</th><th>Hometown</th><th>Where he stands</th><th class=\"n\">Schools</th></tr>"
-      + (body || "<tr><td colspan=\"6\">No prospect matches these filters.</td></tr>");
+    $("rd-t").innerHTML = "<tr><th>#</th><th>Prospect</th><th>Stars</th><th class=\"n\" title=\"Overall at his position (Desk formula)\">OVR</th><th class=\"n\" title=\"The save's potential, 25-100\">POT</th><th>Hometown</th><th>Where he stands</th><th>Top priority</th><th class=\"n\">Schools</th></tr>"
+      + (body || "<tr><td colspan=\"9\">No prospect matches these filters.</td></tr>");
     $("pg").textContent = rows.length.toLocaleString("en-US") + " prospects · page " + (page + 1) + " of " + pages;
     $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
   }
