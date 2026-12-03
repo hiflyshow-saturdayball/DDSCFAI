@@ -57,13 +57,19 @@
   var avg = function (a, b) { return b ? (a / b).toFixed(1) : "–"; };
   // NCAA passer rating, same formula as stats_store.passer_rating (FORMULAS section 15)
   var rtg = function (x) { return x.pa ? ((8.4 * (x.py || 0) + 330 * (x.ptd || 0) + 100 * (x.pc || 0) - 200 * (x.pint || 0)) / x.pa).toFixed(1) : "–"; };
+  // field goals by distance bracket (stats store fga_*/fgm_*)
+  var FGB = ["u20", "2029", "3039", "4049", "50"];
+  var fg = function (x, k) { var n = 0; FGB.forEach(function (b) { n += x["fg" + k + "_" + b] || 0; }); return n; };
+  var fgb = function (b) { return function (x) { return x["fga_" + b] ? (x["fgm_" + b] || 0) + "/" + x["fga_" + b] : "–"; }; };
   var G = [
     ["Passing", function (x) { return x.pa; }, [["C/A", function (x) { return (x.pc || 0) + "/" + (x.pa || 0); }], ["Pct", function (x) { return pct(x.pc || 0, x.pa); }], ["Yds", "py"], ["TD", "ptd"], ["INT", "pint"], ["Rtg", rtg]]],
     ["Rushing", function (x) { return x.ra; }, [["Car", "ra"], ["Yds", "ry"], ["Avg", function (x) { return avg(x.ry || 0, x.ra); }], ["TD", "rtd"]]],
     ["Receiving", function (x) { return x.catches || x.recy; }, [["Rec", "catches"], ["Yds", "recy"], ["Avg", function (x) { return avg(x.recy || 0, x.catches); }], ["TD", "rectd"]]],
     ["Defense", function (x) { return x.tak || x.sacks || x.ints || x.tfl || x.pd; }, [["Tkl", "tak"], ["TFL", "tfl"], ["Sacks", "sacks"], ["INT", "ints"], ["PD", "pd"], ["FF", "ff"], ["FR", "fr"], ["TD", "dtd"]]],
     ["Blocking", function (x) { return x.pan || x.sa; }, [["Pancakes", "pan"], ["Sacks allowed", "sa"]]],
-    ["Kicking", function (x) { return x.xpa; }, [["XP", function (x) { return (x.xpm || 0) + "/" + (x.xpa || 0); }]]],
+    ["Kicking", function (x) { return x.xpa || fg(x, "a"); }, [["FG", function (x) { return fg(x, "m") + "/" + fg(x, "a"); }], ["Pct", function (x) { return pct(fg(x, "m"), fg(x, "a")); }],
+      ["<20", fgb("u20")], ["20-29", fgb("2029")], ["30-39", fgb("3039")], ["40-49", fgb("4049")], ["50+", fgb("50")],
+      ["XP", function (x) { return (x.xpm || 0) + "/" + (x.xpa || 0); }]]],
     ["Punting", function (x) { return x.punts; }, [["Punts", "punts"], ["Yds", "puntyds"], ["Avg", function (x) { return avg(x.puntyds || 0, x.punts); }], ["In 20", "in20"]]],
     ["Returns", function (x) { return x.krtd || x.prtd; }, [["KR TD", "krtd"], ["PR TD", "prtd"]]]
   ];
@@ -95,18 +101,30 @@
       main = '<div class="box"><h2>' + d.season + ' SEASON</h2><p>No stats this season.</p></div>';
     } else {
       // headline numbers: the first group's main stats
+      // record from his own game log: the save's per-player wins/losses count every team game while he is on the
+      // roster, including the ones he sat out
+      var rw = p.log.filter(function (l) { return l.us > l.them; }).length, rl = p.log.filter(function (l) { return l.us < l.them; }).length;
       var g0 = groups[0], big = g0[2].slice(0, g0[0] === "Passing" ? 6 : 5).map(function (c) { return '<div><em>' + esc(val(S, c[1])) + '</em><span>' + esc(c[0]) + '</span></div>'; }).join("");
       main += '<div class="box"><h2>' + d.season + ' SEASON · ' + esc(g0[0].toUpperCase()) + '</h2><div class="pp-big">' + big + '</div>'
-            + '<p class="note">' + (S.games || 0) + ' game' + (S.games === 1 ? '' : 's') + ' played' + (S.wins || S.losses ? ' · team record in those games ' + (S.wins || 0) + '-' + (S.losses || 0) : '') + '.</p></div>';
+            + '<p class="note">' + (S.games || 0) + ' game' + (S.games === 1 ? '' : 's') + ' played' + (rw + rl ? ' · team record in those games ' + rw + '-' + rl : '') + '.</p></div>';
       groups.forEach(function (g) {
         var rows = p.log.filter(function (l) { return g[1](l.st); });
-        var head = "<tr><th>Wk</th><th>Opponent</th><th>Result</th>" + g[2].map(function (c) { return '<th class="n">' + esc(c[0]) + "</th>"; }).join("") + "</tr>";
+        // opposing unit faced (mean starter OVR, tiers.py): the defense for offensive tables, the offense for Defense
+        var ui = g[0] === "Defense" ? 1 : 0, showU = d.mid && ["Kicking", "Punting", "Returns"].indexOf(g[0]) < 0;
+        var mid = d.mid ? (ui ? d.mid.o : d.mid.d) : 0;
+        var ucell = function (l) {
+          if (!l.ou) return '<td class="n">–</td>';
+          var v = l.ou[ui], lab = v >= mid + 2 ? "tough" : v <= mid - 2 ? "weak" : "avg";
+          return '<td class="n">' + v.toFixed(1) + ' <small class="ou ' + lab + '">' + lab + '</small></td>';
+        };
+        var head = "<tr><th>Wk</th><th>Opponent</th><th>Result</th>" + (showU ? '<th class="n" title="Mean OVR of the opposing ' + (ui ? "offense" : "defense") + '\'s starters; league middle ' + mid + '">Opp ' + (ui ? "O" : "D") + "</th>" : "")
+          + g[2].map(function (c) { return '<th class="n">' + esc(c[0]) + "</th>"; }).join("") + "</tr>";
         var body = rows.map(function (l) {
           var res = (l.us > l.them ? "W" : "L") + " " + l.us + "-" + l.them + (l.ot ? " (OT)" : "");
-          return "<tr><td class=\"r\">" + l.w + "</td><td>" + (l.home ? "vs " : "at ") + esc(l.opp) + "</td><td><a href=\"" + esc(l.href) + "\">" + esc(res) + "</a></td>"
+          return "<tr><td class=\"r\">" + l.w + "</td><td>" + (l.home ? "vs " : "at ") + esc(l.opp) + "</td><td><a href=\"" + esc(l.href) + "\">" + esc(res) + "</a></td>" + (showU ? ucell(l) : "")
                + g[2].map(function (c) { return '<td class="n">' + esc(val(l.st, c[1])) + "</td>"; }).join("") + "</tr>";
         }).join("");
-        var tot = '<tr class="fin"><td></td><td><b>Season</b></td><td></td>' + g[2].map(function (c) { return '<td class="n"><b>' + esc(val(S, c[1])) + "</b></td>"; }).join("") + "</tr>";
+        var tot = '<tr class="fin"><td></td><td><b>Season</b></td><td></td>' + (showU ? "<td></td>" : "") + g[2].map(function (c) { return '<td class="n"><b>' + esc(val(S, c[1])) + "</b></td>"; }).join("") + "</tr>";
         main += '<div class="box scroll"><h2>' + esc(g[0].toUpperCase()) + ' · GAME LOG</h2><table>' + head + body + tot + "</table></div>";
       });
     }
@@ -144,7 +162,50 @@
     var lost = inj.reduce(function (n, e) { return n + (e.weeks_out || 0); }, 0);
     var injBox = inj.length ? '<div class="box"><h2>INJURY HISTORY · ' + inj.length + (lost ? " · " + lost + " WEEK" + (lost === 1 ? "" : "S") + " OUT" : "") + '</h2><ul class="list">'
       + inj.map(injLine).join("") + "</ul></div>" : "";
-    $("pp-side").innerHTML = honBox + injBox + '<div class="box"><h2>' + esc(p.pos) + 's · ' + esc(d.team.toUpperCase()) + '</h2><ul class="list">'
+    // where he stands: rating, key-attribute and stats tiers (tiers.py, FORMULAS section 16)
+    var TIERS = [["Elite", "t1"], ["Star", "t2"], ["Above avg", "t3"], ["Average", "t4"], ["Below avg", "t5"], ["Bottom feeder", "t6"]];
+    var tierOf = function (top) { var c = [5, 15, 30, 60, 80, 101]; for (var i = 0; i < 6; i++) if (top < c[i]) return i; return 5; };
+    var chip = function (i, top) {
+      var lab = i === 3 ? "Middle" : i < 3 ? "Top " + (top < 99.5 ? Math.max(1, Math.round(top)) : 100) + "%" : "Bottom " + Math.max(1, Math.round(100 - top)) + "%";
+      return '<span class="tc ' + TIERS[i][1] + '"><b>' + TIERS[i][0] + '</b><i>' + lab + '</i></span>';
+    };
+    var mchip = function (m) {
+      if (m[2] == null) return '<span class="mc t0" title="No attempts">' + esc(m[0]) + ' <b>' + esc(m[1]) + '</b></span>';
+      var i = tierOf(m[2]);
+      var adj = m[3] != null && m[3] !== m[1];  // the schedule moved this stat (4th item = adjusted value)
+      return '<span class="mc ' + TIERS[i][1] + '" title="' + TIERS[i][0] + ' · top ' + Math.max(1, Math.round(m[2])) + '%' + (adj ? " · schedule-adjusted " + esc(m[3]) : "") + '">' + esc(m[0]) + ' <b>' + esc(m[1]) + '</b>' + (adj ? "*" : "") + '</span>';
+    };
+    var tq = p.tier, tierBox = "";
+    // schedule: opposing units faced vs the league middle, the tier before the adjustment, the adjusted numbers
+    var schedBox = function () {
+      if (!tq || tq.od == null || ["K", "P"].indexOf(tq.grp) >= 0 || !d.mid) return "";
+      var dfn = ["DL", "LB", "CB", "S"].indexOf(tq.grp) >= 0, v = dfn ? tq.oo : tq.od, mid = dfn ? d.mid.o : d.mid.d;
+      var how = v >= mid + 1.5 ? "a tough schedule" : v <= mid - 1.5 ? "a soft schedule" : "an average schedule";
+      var out = '<div class="pt-row"><span class="pt-l">Schedule</span><small>Opposing ' + (dfn ? "offenses" : "defenses") + " " + v.toFixed(1)
+        + " OVR in his games, league middle " + mid.toFixed(1) + ": <b>" + how + "</b></small></div>";
+      if (tq.st != null && tq.st0 != null) {
+        out += '<div class="pt-row"><span class="pt-l">Unadjusted</span>' + chip(tq.st0, tq.stop0) + "<small>"
+          + (tq.st0 === tq.st ? (Math.abs(tq.stop - tq.stop0) < 1 ? "the schedule barely moves him" : "same tier; the schedule moves him from top " + Math.max(1, Math.round(tq.stop0)) + "% to top " + Math.max(1, Math.round(tq.stop)) + "%")
+             : "his tier before the schedule adjustment") + "</small></div>";
+        var adj = (tq.m || []).filter(function (m) { return m[3] != null && m[3] !== m[1]; });
+        if (adj.length) out += '<p class="pt-adj">Against an average schedule: ' + adj.map(function (m) { return esc(m[0]) + " <b>" + esc(m[3]) + "</b> <i>(" + esc(m[1]) + ")</i>"; }).join(" · ") + "</p>";
+      }
+      return out;
+    };
+    if (tq) {
+      var grpName = {OL: "offensive linemen", DL: "defensive linemen", S: "safeties"}[tq.grp] || (tq.grp + "s");
+      tierBox = '<div class="box"><h2>WHERE HE STANDS <a href=\"tiers-' + t + '.html\">Team tiers →</a></h2><div class="pt">'
+        + '<div class="pt-row"><span class="pt-l">Rating</span>' + chip(tq.rt, tq.rtop) + '<small>OVR ' + p.ovr + ' vs every starting ' + esc(p.pos) + '</small></div>'
+        + (tq.at && tq.at.length ? '<div class="pt-ch">' + tq.at.map(mchip).join("") + '</div>' : "")
+        + (tq.st != null
+          ? '<div class="pt-row"><span class="pt-l">Stats</span>' + chip(tq.st, tq.stop) + '<small>vs ' + tq.n + ' qualified ' + esc(grpName) + '</small></div>'
+            + '<div class="pt-ch">' + tq.m.map(mchip).join("") + '</div>'
+            + (tq.gap >= 2 ? '<p class="pt-gap up">▲ Playing ' + tq.gap + ' tiers above his rating</p>' : tq.gap <= -2 ? '<p class="pt-gap dn">▼ Playing ' + (-tq.gap) + ' tiers below his rating</p>' : "")
+          : '<div class="pt-row"><span class="pt-l">Stats</span><span class="tc t0"><b>—</b></span><small>Not qualified yet: ' + esc(tq.q) + '</small></div>')
+        + schedBox()
+        + '<p class="note">Rating and key ratings: against the league\'s starters at ' + esc(p.pos) + '. Stats: ranked after adjusting for the opponents he faced; the numbers shown are the real ones, each colored by its own tier. A * marks a stat the schedule moved (hover for the adjusted number).</p></div></div>';
+    }
+    $("pp-side").innerHTML = tierBox + honBox + injBox + '<div class="box"><h2>' + esc(p.pos) + 's · ' + esc(d.team.toUpperCase()) + '</h2><ul class="list">'
       + mates.slice(0, 12).map(function (k) { var m = d.players[k]; return '<li><a href="player.html?s=' + s + '&t=' + t + '&id=' + k + '"><b>' + esc(m.name) + '</b></a><span>' + (m.ovr != null ? "OVR " + m.ovr + " · " : "") + esc(m.cls || "") + ((m.season || {}).games ? " · " + m.season.games + " games" : " · no games yet") + "</span></li>"; }).join("")
       + '</ul></div><div class="box"><h2>ABOUT THESE NUMBERS</h2><ul class="list"><li><b>From the save</b><span>Every number comes from the Desk\'s weekly stats file, read straight from the league save, the same numbers as every other page on the site.</span></li></ul></div>';
   }

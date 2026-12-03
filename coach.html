@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coach · Saturday Desk</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .pp-bio{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:.95em}
+  .pp-bio b{font-weight:600}
+  td.n,th.n{text-align:right}
+  .cr-grp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 24px}
+  .cr-grp h3{grid-column:1/-1;font-size:12px;letter-spacing:.06em;margin:10px 0 2px;color:var(--muted)}
+  .cr-row{display:flex;align-items:center;gap:8px;font-size:13px}
+  .cr-row span.l{flex:0 0 120px}
+  .cr-bar{flex:1;height:8px;border-radius:2px;background:linear-gradient(90deg,var(--ink) calc(var(--v)*10%),var(--line) 0)}
+  .cr-row b{flex:0 0 18px;text-align:right}
+  .cr-you{font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--red);border:1px solid var(--red);border-radius:3px;padding:0 4px}
+  tr.cur td{font-weight:700}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="index.html">SATURDAY<span>DESK</span></a>
+  <nav class="main">
+    <a href="index.html">Home</a><a href="top25.html">Top 25</a><a href="conference.html">Conferences</a><a href="teams.html">Teams</a><a href="heisman.html">Heisman</a><a href="leaders.html">Stat Leaders</a><a href="injuries.html">Injuries</a>
+    <a href="tops.html">Weekly Tops</a><a href="frosh.html">Frosh Heisman</a><a href="trail.html">The Trail</a><a href="article.html">Dual Threat</a><a href="ak.html">AK Corner</a><a href="film-room.html">Film Room</a><a href="weeks.html">Archive</a>
+  </nav>
+</div></header>
+<div class="edition"><div class="wrap"><b id="cp-ed">COACH</b><a href="coaches.html">All coaches →</a><a id="cp-team-link" href="teams.html">All teams →</a></div></div>
+<div class="wrap page-title"><span class="kick" id="cp-kick">COACH</span><h1 id="cp-name">Loading…</h1><div class="pp-bio" id="cp-bio"></div></div>
+<div class="wrap grid">
+  <main id="cp-main"></main>
+  <aside id="cp-side"></aside>
+</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), s = q.get("s"), id = q.get("id");
+  var $ = function (i) { return document.getElementById(i); };
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function fail(m) { $("cp-name").textContent = "Coach not found"; $("cp-main").innerHTML = '<div class="box"><p>' + esc(m) + ' <a href="coaches.html">All coaches →</a></p></div>'; }
+  if (!s || !id || !/^\d{4}$/.test(s) || !/^\d+$/.test(id)) { fail("This link is missing the coach."); return; }
+  var SL = {}, slug = function (t) { return SL[t] || ""; };   // team page slugs from the build (week_files.slug)
+  var tl = function (t) { return t ? '<a href=\"team-' + slug(t) + '.html\">' + esc(t) + '</a>' : "—"; };
+  var ch = function (cid, nm) { return '<a href="coach.html?s=' + s + '&id=' + cid + '">' + esc(nm) + '</a>'; };
+  var GROUPS = [
+    ["GAME DAY", [["coff", "Coaching offense"], ["cdef", "Coaching defense"], ["prep", "Preparation"], ["iq", "Intelligence"]]],
+    ["LEADERSHIP", [["motiv", "Motivating"], ["disc", "Discipline"], ["lead", "Leadership"], ["charisma", "Charisma"]]],
+    ["DEVELOPMENT", [["dev", "Development"], ["young", "Youngsters"], ["phys", "Physical training"], ["detail", "Attention to detail"]]],
+    ["TEACHING", [["t_qb", "QBs"], ["t_skill", "Skill positions"], ["t_ol", "Offensive line"], ["t_dl", "Defensive line"], ["t_lb", "Linebackers"], ["t_db", "Defensive backs"], ["t_st", "Special teams"]]],
+    ["RECRUITING", [["recruit", "Recruiting"], ["scout", "Scouting"], ["assess", "Assess ability"], ["assesspot", "Assess potential"]]]
+  ];
+  var tag = document.createElement("script");
+  tag.src = "coaches/" + s + ".js";
+  tag.onerror = function () { fail("No coach data for this season."); };
+  document.body.appendChild(tag);
+  window.CD_LOAD = function (d) {
+    SL = d.slugs;
+    var c = d.coaches[id];
+    if (!c) { fail("No coach with this id in " + s + "."); return; }
+    var role = d.roles[c.role] || c.role;
+    document.title = c.name + " · " + (c.team || role) + " · Saturday Desk";
+    $("cp-ed").textContent = d.season + " SEASON · THROUGH WEEK " + d.week;
+    if (c.team) { $("cp-team-link").href = "team-" + slug(c.team) + ".html"; $("cp-team-link").textContent = c.team + " →"; }
+    $("cp-kick").textContent = (role + (c.team ? " · " + c.team : "")).toUpperCase();
+    $("cp-name").innerHTML = esc(c.name) + (c.human ? ' <span class="cr-you">FILM ROOM</span>' : "");
+    var bio = [["Team", tl(c.team)], ["Age", c.age], ["Experience", c.exp + " yrs"], ["Background", esc(c.bg || "—")],
+               ["Trait", esc(c.trait || "None")], ["Style", esc(c.att || "—")], ["Reputation", c.rep],
+               ["Contract", c.yrs + " yr" + (c.yrs === 1 ? "" : "s") + " left · $" + c.sal.toFixed(2) + "M"]];
+    $("cp-bio").innerHTML = bio.map(function (b) { return "<span><b>" + b[0] + "</b> " + b[1] + "</span>"; }).join("");
+    var r = c.r, g = GROUPS.map(function (gr) {
+      return "<h3>" + gr[0] + "</h3>" + gr[1].map(function (x) {
+        var v = r[x[0]] || 0;
+        return '<div class="cr-row"><span class="l">' + x[1] + '</span><span class="cr-bar" style="--v:' + v + '"></span><b>' + v + "</b></div>";
+      }).join("");
+    }).join("");
+    var main = '<div class="box"><h2>RATINGS <small>1-10</small></h2><div class="cr-grp">' + g + "</div>" +
+      '<p class="note">As stored in the game. Against CPU teams, IQ x2 + Coaching defense + Preparation drives the defensive personnel match; ratings of 7+ add play recognition against human-run teams.</p></div>';
+    main += '<div class="box"><h2>SCHEMES</h2><ul class="list"><li><b>Offense</b><span>' + esc(c.off || "—") + '</span></li><li><b>Defense</b><span>' + esc(c.dfs || "—") + "</span></li></ul></div>";
+    // career: the game's season records (team, W-L), newest first; role from our weekly history when we saw it
+    var ev = d.hist[id] || [];
+    var roleIn = function (season, team) { var x = ev.filter(function (e) { return e.s === season && e.t === team; }); return x.length ? (d.roles[x[x.length - 1].r] || x[x.length - 1].r) : "—"; };
+    var recs = (c.recs || []).slice().sort(function (a, b) { return b.s - a.s; });
+    var rows = recs.map(function (x) {
+      var t = d.teams[x.t] || "", cur = x.s === d.season && t === c.team;
+      return "<tr" + (cur ? ' class="cur"' : "") + '><td>' + x.s + "</td><td>" + tl(t) + "</td><td>" + esc(roleIn(x.s, t)) + '</td><td class="n">' + x.w + "-" + x.l + "</td></tr>";
+    }).join("");
+    main += '<div class="box scroll"><h2>CAREER</h2><table><tr><th>Season</th><th>Team</th><th>Role</th><th class="n">W-L</th></tr>' +
+      (rows || '<tr><td colspan="4">No seasons on record yet.</td></tr>') + "</table>" +
+      '<p class="note">Seasons and records are kept by the game from ' + (recs.length ? recs[recs.length - 1].s : d.season) + ' on; the role comes from the Saturday Desk\'s weekly snapshots.</p></div>';
+    var mv = ev.slice(1);
+    main += '<div class="box"><h2>MOVES</h2><ul class="list">' + (mv.length ? mv.map(function (e, i) {
+      var a = ev[i];
+      return "<li><b>" + e.s + (e.w ? " Wk " + e.w : " offseason") + "</b><span>" + esc(d.roles[a.r] || a.r) + (a.t ? ", " + esc(a.t) : "") + " → " + esc(d.roles[e.r] || e.r) + (e.t ? ", " + tl(e.t) : "") + "</span></li>";
+    }).join("") : '<li class="note">With ' + (c.team ? esc(c.team) : "no team") + " since the Saturday Desk started tracking (" + (ev.length ? ev[0].s + " Wk " + ev[0].w : d.season) + ").</li>") + "</ul></div>";
+    $("cp-main").innerHTML = main;
+    // sidebar: the rest of this staff
+    if (c.team) {
+      var mates = Object.keys(d.coaches).map(function (k) { return d.coaches[k]; }).filter(function (x) { return x.team === c.team && x.id !== c.id; });
+      var order = Object.keys(d.roles);
+      mates.sort(function (a, b) { return order.indexOf(a.role) - order.indexOf(b.role); });
+      $("cp-side").innerHTML = '<div class="box"><h2>' + esc(c.team.toUpperCase()) + ' STAFF</h2><ul class="list">' + mates.map(function (x) {
+        return "<li><b>" + ch(x.id, x.name) + "</b><span>" + esc(d.roles[x.role] || x.role) + "</span></li>";
+      }).join("") + "</ul></div>";
+    }
+  };
+})();
+</script>
+<footer><div class="wrap"><span>Fan site · Stats from a Draft Day Sports: College Football league</span><span class="sp">Archive: 2026</span><span class="credit">Flag photo: <a href="https://commons.wikimedia.org/wiki/File:American_Flag_Waving_in_the_Wind.jpg">IceuImgflip</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span></div></footer>
+<script src="theme.js"></script>
+</body>
+</html>
