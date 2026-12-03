@@ -15,6 +15,7 @@
   td.n,th.n{text-align:right}
   .bar{display:inline-block;height:8px;border-radius:2px;background:currentColor;opacity:.55;vertical-align:middle}
   .tag{font-size:.75em;border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-right:4px;opacity:.8;white-space:nowrap}
+  .tag.dt{opacity:1;font-weight:700;letter-spacing:.04em;color:var(--red);border-color:var(--red)}
   .sr-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin:6px 0 10px}
   .sr-n{display:block;font-size:2em;font-weight:800;line-height:1}
   .sr-l{font-size:.75em;text-transform:uppercase;letter-spacing:.05em;opacity:.7}
@@ -81,6 +82,10 @@
     if (p.cls) bio.push("<span><b>Class</b> " + esc(p.cls) + "</span>");
     if (p.ht) bio.push("<span><b>Size</b> " + Math.floor(p.ht / 12) + "-" + (p.ht % 12) + ", " + p.wt + " lb</span>");
     if (p.stars) bio.push("<span><b>Recruit</b> " + "★".repeat(p.stars) + "</span>");
+    // QB style: the game's RunningQB flag always comes with the Dual Threat trait (scramble odds, designed runs, Option/Spread schemes)
+    if (p.pos === "QB") bio.push((p.tr || []).indexOf("Dualthreat") >= 0
+      ? "<span><b>Style</b> <span class=\"tag dt\">DUAL-THREAT QB</span></span>"
+      : "<span><b>Style</b> Pocket passer</span>");
     if (p.hs && (p.hs[0] || p.hs[1])) bio.push("<span><b>High school</b> " + esc([p.hs[0], [p.hs[1], p.hs[2]].filter(Boolean).join(", ")].filter(Boolean).join(" · ")) + "</span>");
     $("pp-bio").innerHTML = bio.join("");
 
@@ -116,7 +121,7 @@
         var k = KEY.indexOf(i) >= 0;
         return "<tr" + (k ? "" : " class=\"dim\"") + "><td>" + (k ? "<b>" + AN[i] + "</b>" : AN[i]) + "</td><td class=\"n\">" + p.at[i] + "</td><td><span class=\"bar\" style=\"width:" + Math.round(p.at[i] * 1.2) + "px\"></span></td></tr>";
       }).join("");
-      var trs = (p.tr || []).map(function (x) { return "<span class=\"tag\">" + esc(x.replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>"; }).join("");
+      var trs = (p.tr || []).map(function (x) { return "<span class=\"tag\">" + esc(x === "Dualthreat" ? "Dual Threat" : x.replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>"; }).join("");
       main += "<div class=\"box\"><h2>SCOUTING REPORT</h2><div class=\"sr-top\"><div><span class=\"sr-n\">" + p.ovr + "</span><span class=\"sr-l\">Overall (" + esc(p.pos) + ")</span></div><div><span class=\"sr-n\">" + (p.pot != null ? p.pot : "–") + "</span><span class=\"sr-l\">Potential</span></div>" + (trs ? "<div class=\"sr-tr\">" + trs + "</div>" : "") + "</div>"
         + "<table class=\"sr-at\">" + attrs + "</table><p class=\"note\">Overall is the Desk's position formula on his current attributes (bold = the ones that drive it at " + esc(p.pos) + "). Potential is the save's own ceiling, 25-100. Both are the true values in the save, as of Week " + d.week + ".</p></div>";
     }
