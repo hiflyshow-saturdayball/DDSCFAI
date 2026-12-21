@@ -213,6 +213,11 @@ details.tm-roster summary{background:var(--ink);color:#fff;font-size:13px;font-w
 .tm-cta b{display:block;color:var(--accent-text);font-size:15px}
 .tm-cta span{display:block;color:var(--muted);font-size:12px;margin-top:3px}
 .tm-cta:hover{background:color-mix(in srgb,var(--accent-text) 8%,var(--card))}
+.el-ctl{display:flex;flex-wrap:wrap;gap:10px 22px;padding:12px 14px}
+.el-ctl div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.el-ctl b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.el-ctl button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:3px;background:var(--card);color:var(--text);cursor:pointer}
+.el-ctl button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .tm-quick summary{padding:4px 14px 12px;font-size:13px;color:var(--muted);cursor:pointer}
 .tm-index{padding-top:20px}
 .tm-nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
