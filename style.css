@@ -208,7 +208,12 @@ a.tl:hover{color:var(--accent-text);text-decoration-color:currentColor}
 .tm-spark .cut{stroke:var(--line);stroke-dasharray:3 3}
 .tm-trend p{color:var(--muted);font-size:12px;margin-top:6px}
 .tm-note{padding:0 14px 12px}
-.tm-roster summary{background:var(--ink);color:#fff;font-size:13px;font-weight:700;letter-spacing:.08em;padding:10px 14px;cursor:pointer}
+details.tm-roster summary{background:var(--ink);color:#fff;font-size:13px;font-weight:700;letter-spacing:.08em;padding:10px 14px;cursor:pointer}
+.tm-cta{display:block;margin:12px 14px;padding:12px 14px;border:2px solid var(--accent-text);border-radius:4px;color:var(--text);text-decoration:none}
+.tm-cta b{display:block;color:var(--accent-text);font-size:15px}
+.tm-cta span{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.tm-cta:hover{background:color-mix(in srgb,var(--accent-text) 8%,var(--card))}
+.tm-quick summary{padding:4px 14px 12px;font-size:13px;color:var(--muted);cursor:pointer}
 .tm-index{padding-top:20px}
 .tm-nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .tm-nums div{border-right:1px solid var(--line)!important}
